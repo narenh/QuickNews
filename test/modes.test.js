@@ -125,3 +125,10 @@ test('Safari with no answer from the native handler treats every site as off', a
   await b.message({ action: 'setMode', site: 'wsj.com', mode: 'ask' });
   assert.deepStrictEqual(plain(b.store.modes), { 'wsj.com': 'auto' }); // no stray copy in extension storage
 });
+
+test('a host with no dot can hold a mode; a name on every object is no site', async () => {
+  const b = load(hit, { store: { modes: {} } });
+  await b.message({ action: 'setMode', site: 'localhost', mode: 'ask' });
+  assert.deepStrictEqual(plain(await b.message({ action: 'siteStatus', host: 'localhost' })), { site: 'localhost', mode: 'ask' });
+  assert.deepStrictEqual(plain(await b.message({ action: 'siteStatus', host: 'constructor' })), { site: 'constructor', mode: 'off' });
+});

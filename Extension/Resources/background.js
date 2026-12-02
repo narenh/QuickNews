@@ -46,10 +46,14 @@ function knownSites(modes) {
   return { ...Object.fromEntries(self.SEED_SITES.map((s) => [s, 'off'])), ...modes };
 }
 
-/* The known site that covers this host: itself or its nearest parent. */
+/*
+ * The known site that covers this host: itself (even a bare name like
+ * "localhost") or its nearest parent, down to two labels.
+ */
 function siteFor(host, sites) {
+  if (Object.hasOwn(sites, host)) return host;
   for (let h = host; h.includes('.'); h = h.slice(h.indexOf('.') + 1)) {
-    if (h in sites) return h;
+    if (Object.hasOwn(sites, h)) return h;
   }
   return null;
 }
