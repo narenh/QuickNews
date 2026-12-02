@@ -114,3 +114,14 @@ test('a page that was not freshly navigated to is not opened, and starts no cool
   assert.ok(!('opened' in b.store));
   assert.deepStrictEqual(plain(await check(b)), { id: 'A1', openNow: true });
 });
+
+test('Safari with no answer from the native handler treats every site as off', async () => {
+  let calls = 0;
+  const down = () => { throw new Error('no handler'); };
+  const b = load(async () => { calls++; return 'A1'; }, { native: down, store: { modes: { 'wsj.com': 'auto' } } });
+  assert.strictEqual(await check(b), null);
+  assert.strictEqual(calls, 0);
+  assert.deepStrictEqual(plain(await b.message({ action: 'siteStatus', host: 'www.wsj.com' })), { site: 'wsj.com', mode: 'off' });
+  await b.message({ action: 'setMode', site: 'wsj.com', mode: 'ask' });
+  assert.deepStrictEqual(plain(b.store.modes), { 'wsj.com': 'auto' }); // no stray copy in extension storage
+});

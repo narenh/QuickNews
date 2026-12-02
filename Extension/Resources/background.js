@@ -13,8 +13,10 @@ const IS_SAFARI = browser.runtime.getURL('').startsWith('safari-web-extension:')
 
 /*
  * The site modes. In Safari they live in the app group, which the app edits
- * too, so they're read through the native handler every time. Chrome, which
- * has no app, keeps them in extension storage.
+ * too, so they're read through the native handler every time. If it doesn't
+ * answer, every site counts as off: this extension's own copy may be long out
+ * of date, and must not open News on a site you turned off. Chrome, which has
+ * no app, keeps them in extension storage.
  */
 async function settings() {
   if (IS_SAFARI) {
@@ -26,6 +28,7 @@ async function settings() {
       const handed = await browser.runtime.sendNativeMessage(APP_ID, { action: 'setModes', modes: await localModes() }).catch(() => null);
       if (handed?.modes) return { modes: cleanModes(handed.modes) };
     }
+    return { modes: {} };
   }
   return { modes: await localModes() };
 }
@@ -195,8 +198,8 @@ async function setMode(site, mode) {
   if (!MODES.includes(mode)) return;
   if (IS_SAFARI) {
     await settings(); // makes sure the app group holds the settings before changing one
-    const reply = await browser.runtime.sendNativeMessage(APP_ID, { action: 'setMode', site, mode }).catch(() => null);
-    if (reply) return;
+    await browser.runtime.sendNativeMessage(APP_ID, { action: 'setMode', site, mode }).catch(() => null);
+    return; // the app group is the only copy; nothing reads extension storage once it's there
   }
   const modes = await localModes();
   await browser.storage.local.set({ modes: { ...modes, [site]: mode } });
