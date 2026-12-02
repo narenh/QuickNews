@@ -107,3 +107,10 @@ test('Safari\'s popup writes to the app group; reports carry no modes', async ()
   const sync = group.sent.find((m) => m.action === 'sync');
   assert.ok(sync && !('modes' in sync.state) && !('modesAt' in sync.state));
 });
+
+test('a page that was not freshly navigated to is not opened, and starts no cooldown', async () => {
+  const b = load(hit);
+  assert.deepStrictEqual(plain(await b.message({ action: 'checkPage', url: ARTICLE, fresh: false }, { tab: { id: 1 } })), { id: 'A1', openNow: false });
+  assert.ok(!('opened' in b.store));
+  assert.deepStrictEqual(plain(await check(b)), { id: 'A1', openNow: true });
+});

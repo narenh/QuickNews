@@ -142,8 +142,12 @@ async function showMissing(tabId, url) {
   if (tab.url && page(tab.url) === page(url)) await setTabIcon(tabId, null);
 }
 
-/* `inPlace`: the tab reached this page without loading a new document. */
-async function checkPage(urlString, tabId, inPlace) {
+/*
+ * `inPlace`: the tab reached this page without loading a new document.
+ * `fresh`: false for a reload, a restored tab or Back and Forward, where News
+ * doesn't open by itself.
+ */
+async function checkPage(urlString, tabId, inPlace, fresh = true) {
   const url = new URL(urlString);
   // No page load reset the icon, so a gray left by the last page goes here.
   if (inPlace && tabId !== undefined) setTabIcon(tabId, undefined).catch(() => {});
@@ -159,7 +163,7 @@ async function checkPage(urlString, tabId, inPlace) {
 
   const { opened = {} } = await browser.storage.local.get(['opened']);
   const now = Date.now();
-  const openNow = autoOpens(current, site) && !(now - (opened[urlString] ?? 0) < COOLDOWN_MS);
+  const openNow = fresh && autoOpens(current, site) && !(now - (opened[urlString] ?? 0) < COOLDOWN_MS);
   if (openNow) {
     const recent = Object.fromEntries(Object.entries(opened).filter(([, t]) => now - t < COOLDOWN_MS));
     await browser.storage.local.set({ opened: { ...recent, [urlString]: now } });
@@ -199,7 +203,7 @@ async function setMode(site, mode) {
 }
 
 const handlers = {
-  checkPage: (m, sender) => checkPage(m.url, sender.tab?.id, m.inPlace === true),
+  checkPage: (m, sender) => checkPage(m.url, sender.tab?.id, m.inPlace === true, m.fresh !== false),
   lookup: async (m) => ({ id: await lookup(m.url) }),
   open: (m) => openArticle(m.id),
   openApp: () => openApp(),

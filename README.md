@@ -24,6 +24,10 @@ working with Safari's **Share Across Devices** on. Other ways to install are und
    from a browser context; Chrome, and Safari if that fails, use [`owl.js`](Extension/Resources/owl.js).
 3. On a hit, News opens the article (if the site is set to Auto) and an *Open in News* pill appears
    at the bottom of the page. A miss means News doesn't have the article, so nothing happens.
+   News only opens by itself when you've just navigated to the article: a reload, a restored tab or
+   Back and Forward shows the pill alone, and a background tab waits until you switch to it.
+4. Sites that move between pages without loading a new one are followed: the background script
+   reports each change of the tab's URL and the new page is checked the same way.
 
 The web extension is shared by every browser. Safari adds native code for the lookup and, on the Mac,
 for opening News. How News opens:

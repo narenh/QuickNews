@@ -46,3 +46,39 @@ test('a query or fragment change in place is not a new page', async () => {
   assert.strictEqual(p.checks().length, 1);
   assert.strictEqual(p.pills.length, 1);
 });
+
+test('a reload, a restored tab and Back or Forward show the pill without opening News', async () => {
+  for (const navigation of ['reload', 'back_forward']) {
+    const p = load(background({ [A]: 'A1' }), { url: A, navigation });
+    await p.settle();
+    assert.strictEqual(p.checks()[0].fresh, false, navigation);
+    assert.deepStrictEqual(p.opened(), [], navigation);
+    assert.strictEqual(p.pills.length, 1, navigation);
+  }
+});
+
+test('a background tab opens News when it is first shown, once', async () => {
+  const p = load(background({ [A]: 'A1' }), { url: A, hidden: true });
+  await p.settle();
+  assert.deepStrictEqual(p.opened(), []);
+  assert.strictEqual(p.pills.length, 1);
+  await p.show();
+  await p.show();
+  assert.deepStrictEqual(p.opened(), ['A1']);
+});
+
+test('a background tab that moved on before it was shown opens nothing for the old page', async () => {
+  const p = load(background({ [A]: 'A1' }), { url: A, hidden: true });
+  await p.settle();
+  await p.pushState(HOME);
+  await p.show();
+  assert.deepStrictEqual(p.opened(), []);
+});
+
+test('Back within the document shows the pill without opening News', async () => {
+  const p = load(background({ [A]: 'A1' }), { url: HOME });
+  await p.settle();
+  await p.pushState(A, { back: true });
+  assert.deepStrictEqual(p.opened(), []);
+  assert.strictEqual(p.pills.length, 1);
+});

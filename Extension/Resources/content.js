@@ -7,6 +7,9 @@
  * the background script opens News natively (Safari on the Mac) or the page
  * navigates to the applenewss: scheme, which Chrome confirms in a dialog.
  *
+ * News only opens by itself when you've just navigated to the article: not on a
+ * reload, a restored tab or Back and Forward, and not until the tab is in view.
+ *
  * Many sites move between pages without loading a new document. The background
  * script reports each change of the tab's URL, and the new page is checked then.
  */
@@ -28,13 +31,33 @@
     browser.runtime.sendMessage({ action: 'open', id }).then((r) => r?.opened || viaScheme(), viaScheme);
   }
 
-  /* Checks the page the tab is on now. `inPlace`: it got here without a new document. */
-  function check(inPlace) {
+  /* Runs `then` once the tab is in view: now, or when a background tab is first shown. */
+  function whenVisible(then) {
+    if (document.visibilityState !== 'hidden') return then();
+    const shown = () => {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', shown);
+      then();
+    };
+    document.addEventListener('visibilitychange', shown);
+  }
+
+  /* Whether this document came from a new navigation rather than a reload, a restored tab or Back and Forward. */
+  function loadedFresh() {
+    const type = performance.getEntriesByType?.('navigation')[0]?.type;
+    return type !== 'reload' && type !== 'back_forward';
+  }
+
+  /*
+   * Checks the page the tab is on now. `inPlace`: it got here without a new
+   * document. `fresh`: you just navigated here, so News may open by itself.
+   */
+  function check(inPlace, fresh) {
     const page = pageOf(location.href);
     checked = page;
-    browser.runtime.sendMessage({ action: 'checkPage', url: location.href, ...(inPlace && { inPlace }) }).then((result) => {
+    browser.runtime.sendMessage({ action: 'checkPage', url: location.href, fresh, ...(inPlace && { inPlace }) }).then((result) => {
       if (!result?.id || checked !== page) return; // no article, or the tab has moved on again
-      if (result.openNow) openArticle(result.id);
+      if (result.openNow && fresh) whenVisible(() => { if (checked === page) openArticle(result.id); });
       if (document.body) showPill(result.id, page);
       else document.addEventListener('DOMContentLoaded', () => showPill(result.id, page), { once: true });
     }, () => {});
@@ -75,8 +98,12 @@
     if (message?.action !== 'urlChanged' || pageOf(location.href) === checked) return;
     pill?.remove();
     pill = null;
-    check(true);
+    check(true, Date.now() - wentBack > 2000);
   });
 
-  check(false);
+  // Back and Forward within the document fire popstate just before the URL change is reported.
+  let wentBack = 0;
+  addEventListener('popstate', () => { wentBack = Date.now(); });
+
+  check(false, loadedFresh());
 })();
