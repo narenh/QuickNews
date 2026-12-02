@@ -22,8 +22,20 @@ enum OWLResolver {
 
     private static let base = "https://news-assets.apple.com/owl-bucket-groups/"
     private static let window = 48 * 1024
-    private static var sizeGuess = 531_000.0  // bucket files run 518–544 KB; refined by each response
-    private static var config: Config?
+
+    // Lookups for several tabs run at once, so what they share sits behind a lock.
+    private static let lock = NSLock()
+    private static var lockedSizeGuess = 531_000.0  // bucket files run 518–544 KB; refined by each response
+    private static var lockedConfig: Config?
+
+    private static var sizeGuess: Double {
+        get { lock.withLock { lockedSizeGuess } }
+        set { lock.withLock { lockedSizeGuess = newValue } }
+    }
+    private static var config: Config? {
+        get { lock.withLock { lockedConfig } }
+        set { lock.withLock { lockedConfig = newValue } }
+    }
 
     /// The Apple News article ID for a web URL, or nil if News has none.
     static func resolve(_ url: String) async throws -> Result {
