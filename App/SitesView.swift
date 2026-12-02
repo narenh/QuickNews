@@ -71,6 +71,7 @@ extension StatusModel {
     func add(_ text: String) -> Bool {
         guard let site = Self.site(from: text) else { return false }
         var next = modes
+        guard next[site] == nil else { return true } // already listed: its mode stays as you set it
         next[site] = .auto
         write(next)
         return true
