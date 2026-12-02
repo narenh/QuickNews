@@ -80,7 +80,9 @@ enum OWLResolver {
         var path = ""
         var i = 0
         while i < encoded.count {
+            // Two hex digits exactly: UInt8(_:radix:) alone would also take a sign ("%+F").
             if encoded[i] == UInt8(ascii: "%"), i + 2 < encoded.count,
+               encoded[i + 1...i + 2].allSatisfy({ Character(UnicodeScalar($0)).isHexDigit }),
                let value = UInt8(String(decoding: encoded[i + 1...i + 2], as: UTF8.self), radix: 16) {
                 path += isUnreserved(value) ? String(UnicodeScalar(value)) : String(format: "%%%02X", value)
                 i += 3
