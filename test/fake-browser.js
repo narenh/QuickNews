@@ -5,7 +5,7 @@ const R = `${__dirname}/../Extension/Resources/`;
 
 // `store` seeds the extension's storage; `native` makes it a Safari extension whose native handler is that function.
 function load(owlResolve, { store = {}, native = null } = {}) {
-  const tabs = {}, icons = {};
+  const tabs = {}, icons = {}, told = [];
   let onMessage, onUpdated;
   const browser = {
     runtime: {
@@ -17,6 +17,7 @@ function load(owlResolve, { store = {}, native = null } = {}) {
     storage: { local: { get: async (keys) => Object.fromEntries(keys.filter((k) => k in store).map((k) => [k, store[k]])), set: async (o) => Object.assign(store, o) } },
     tabs: {
       get: async (id) => (id in tabs ? { id, url: tabs[id] } : Promise.reject(new Error('no tab'))),
+      sendMessage: async (id, m) => { told.push({ id, ...m }); if (!(id in tabs)) throw new Error('no receiver'); },
       onUpdated: { addListener: (f) => { onUpdated = f; } }
     },
     action: {
@@ -31,13 +32,15 @@ function load(owlResolve, { store = {}, native = null } = {}) {
   const settle = () => new Promise((r) => setTimeout(r, 10));
   const message = (m, sender = {}) => new Promise((res) => onMessage(m, sender, res));
   return {
-    icons, store,
+    icons, store, told,
     async visit(tabId, url, { tabUrl = url } = {}) {
       if (tabUrl) { tabs[tabId] = tabUrl; onUpdated(tabId, { status: 'loading' }); }
       await message({ action: 'checkPage', url }, { tab: { id: tabId } });
       await settle();
     },
     async navigate(tabId, url) { tabs[tabId] = url; onUpdated(tabId, { status: 'loading' }); await settle(); },
+    // The tab's URL changes with no page load, as history.pushState does.
+    async pushState(tabId, url) { tabs[tabId] = url; onUpdated(tabId, { url }); await settle(); },
     message
   };
 }

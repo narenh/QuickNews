@@ -42,3 +42,13 @@ test('no tab or a closed tab: no icon change, no error', async () => {
   await b.visit(7, ARTICLE, { tabUrl: null });
   assert.deepStrictEqual(b.icons, {});
 });
+
+test('a URL change with no page load tells the page, which checks again and loses the old gray', async () => {
+  const b = load(async (url) => (url.includes('missing') ? null : 'A1'));
+  await b.visit(1, 'https://www.wsj.com/politics/a-missing-article-slug-here');
+  assert.strictEqual(b.icons[1].gray, true);
+  await b.pushState(1, ARTICLE);
+  assert.deepStrictEqual(b.told, [{ id: 1, action: 'urlChanged' }]);
+  await b.message({ action: 'checkPage', url: ARTICLE, inPlace: true }, { tab: { id: 1 } });
+  assert.strictEqual(b.icons[1].gray, false);
+});

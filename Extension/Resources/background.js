@@ -142,8 +142,11 @@ async function showMissing(tabId, url) {
   if (tab.url && page(tab.url) === page(url)) await setTabIcon(tabId, null);
 }
 
-async function checkPage(urlString, tabId) {
+/* `inPlace`: the tab reached this page without loading a new document. */
+async function checkPage(urlString, tabId, inPlace) {
   const url = new URL(urlString);
+  // No page load reset the icon, so a gray left by the last page goes here.
+  if (inPlace && tabId !== undefined) setTabIcon(tabId, undefined).catch(() => {});
   const current = await settings();
   const { modes } = current;
   const site = siteFor(url.hostname, knownSites(modes));
@@ -196,7 +199,7 @@ async function setMode(site, mode) {
 }
 
 const handlers = {
-  checkPage: (m, sender) => checkPage(m.url, sender.tab?.id),
+  checkPage: (m, sender) => checkPage(m.url, sender.tab?.id, m.inPlace === true),
   lookup: async (m) => ({ id: await lookup(m.url) }),
   open: (m) => openArticle(m.id),
   openApp: () => openApp(),
@@ -219,6 +222,9 @@ browser.runtime.onStartup?.addListener(() => syncToApp().catch(() => {}));
 browser.runtime.onInstalled?.addListener(() => syncToApp().catch(() => {}));
 
 // A new page starts with the normal icon; checkPage grays it if News lacks it.
+// Sites that change page without loading a new document only change the tab's
+// URL, so the content script is told and checks the new page (content.js).
 browser.tabs.onUpdated.addListener((tabId, change) => {
   if (change.status === 'loading') setTabIcon(tabId, undefined).catch(() => {});
+  if (change.url) Promise.resolve().then(() => browser.tabs.sendMessage(tabId, { action: 'urlChanged' })).catch(() => {});
 });
