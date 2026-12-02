@@ -21,6 +21,8 @@ struct OpenInNewsApp: App {
 
 // MARK: - Model
 
+/// On the main actor: the views read it, and `refresh` would otherwise change it from a background thread.
+@MainActor
 @Observable
 final class StatusModel {
     /// nil when iOS can't say: before iOS 26.2, or when the check failed.
