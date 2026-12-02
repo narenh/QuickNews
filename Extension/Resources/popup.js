@@ -41,9 +41,12 @@ const send = (action, fields = {}) => browser.runtime.sendMessage({ action, ...f
   $('open').onclick = async () => {
     $('open').disabled = true;
     $('note').textContent = 'Looking it up\u2026';
-    const { id } = await send('lookup', { url: tab.url });
+    const found = await send('lookup', { url: tab.url }).catch(() => null);
+    const id = found?.id;
     if (!id) {
-      $('note').textContent = 'Apple News doesn\u2019t have this page.';
+      // No answer, an error or `failed` means the index couldn't be read; a null id is a real miss.
+      const missing = found && !found.failed && !found.error;
+      $('note').textContent = missing ? 'Apple News doesn\u2019t have this page.' : 'Couldn\u2019t check Apple News. Try again.';
       $('open').disabled = false;
       return;
     }

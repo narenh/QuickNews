@@ -211,7 +211,8 @@ async function setMode(site, mode) {
 
 const handlers = {
   checkPage: (m, sender) => checkPage(m.url, sender.tab?.id, m.inPlace === true, m.fresh !== false),
-  lookup: async (m) => ({ id: await lookup(m.url) }),
+  // For the popup, which says whether News lacks the page or the lookup failed.
+  lookup: async (m) => { const id = await lookup(m.url); return id === undefined ? { failed: true } : { id }; },
   open: (m) => openArticle(m.id),
   openApp: () => openApp(),
   siteStatus: (m) => siteStatus(m.host),

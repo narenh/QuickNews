@@ -14,7 +14,9 @@ function answers(...list) {
 test('a failed lookup is tried again on the next visit', async () => {
   const resolve = answers(new Error('HTTP 503'), 'A1');
   const b = load(resolve);
-  assert.strictEqual((await b.message({ action: 'lookup', url: ARTICLE })).id, undefined);
+  const failed = await b.message({ action: 'lookup', url: ARTICLE });
+  assert.strictEqual(failed.id, undefined);
+  assert.strictEqual(failed.failed, true); // the popup tells this from a miss
   assert.strictEqual((await b.message({ action: 'lookup', url: ARTICLE })).id, 'A1');
   assert.strictEqual(resolve.calls, 2);
 });
@@ -57,4 +59,11 @@ test('only URLs that look like articles are looked up', async () => {
     'https://www.chicagotribune.com/2026/12/',
     'https://www.chicagotribune.com/wp-content/uploads/2024/02/favicon.png'
   ]) assert.strictEqual(await looked(url), false, url);
+});
+
+test('a miss is reported as a miss, not a failure', async () => {
+  const b = load(answers(null));
+  const miss = await b.message({ action: 'lookup', url: ARTICLE });
+  assert.strictEqual(miss.id, null);
+  assert.ok(!miss.failed);
 });
