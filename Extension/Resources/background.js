@@ -178,7 +178,6 @@ async function checkPage(urlString, tabId, inPlace, fresh = true) {
   return { id, openNow };
 }
 
-/* Opens News from the native handler, which only does so on the Mac. */
 /* Opens the QuickNews app from the native handler, which only does so on the Mac. */
 async function openApp() {
   if (!IS_SAFARI) return { opened: false };
@@ -186,6 +185,7 @@ async function openApp() {
   return { opened: reply?.opened === true };
 }
 
+/* Opens News from the native handler, which only does so on the Mac. */
 async function openArticle(id) {
   if (!IS_SAFARI) return { opened: false };
   const reply = await browser.runtime.sendNativeMessage(APP_ID, { action: 'open', id }).catch(() => null);
