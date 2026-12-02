@@ -6,7 +6,7 @@
  * k-anonymous index on a public CDN (CORS *, no auth):
  *
  *   currentBucketGroupConfig   protobuf { 1: { 1: group, 2: bucketCount, 3: hashLength } }
- *   <group>/index/<bucket>     protobuf { repeated 2: { 1: hash, 2: { 1: articleID, 2: storefront } } }
+ *   <group>/index/<bucket>     protobuf { repeated 2: { 1: hash, repeated 2: { 1: articleID, 2: storefront } } }
  *
  *   hash   = SHA-256(canonical URL) truncated to hashLength bytes
  *   bucket = hash read as a little-endian integer, mod bucketCount
@@ -81,10 +81,45 @@ function owlCompare(a, b) {
   return 0;
 }
 
-/* The article ID in an index entry ({ 1: hash, 2: { 1: articleID, 2: storefront } }). */
-function owlEntryID(entry) {
-  const e = Object.fromEntries(protoFields(entry));
-  return new TextDecoder().decode(Object.fromEntries(protoFields(e[2]))[1]);
+/*
+ * News's storefronts, by region. An index entry can list a different article
+ * ID for each (about 1 entry in 170 does), so the lookup has to choose.
+ */
+const OWL_STOREFRONTS = { US: '143441', CA: '143455', GB: '143444', AU: '143460' };
+
+/* The storefront for the first preferred language whose region has one, or null. */
+function owlStorefront(languages = globalThis.navigator?.languages ?? [globalThis.navigator?.language]) {
+  for (const tag of languages) {
+    const region = /[-_]([A-Za-z]{2})(?![A-Za-z])/.exec(tag ?? '')?.[1].toUpperCase();
+    if (region && Object.hasOwn(OWL_STOREFRONTS, region)) return OWL_STOREFRONTS[region];
+  }
+  return null;
+}
+
+/* The article IDs in an index entry ({ 1: hash, repeated 2: { 1: articleID, 2: storefront } }). */
+function owlEntryIDs(entry) {
+  const text = (bytes) => (bytes ? new TextDecoder().decode(bytes) : null);
+  const ids = [];
+  for (const [field, value] of protoFields(entry)) {
+    if (field !== 2) continue;
+    const inner = Object.fromEntries(protoFields(value));
+    if (inner[1]) ids.push({ id: text(inner[1]), storefront: text(inner[2]) });
+  }
+  return ids;
+}
+
+/*
+ * Which of an entry's article IDs to open: the one for this storefront, else
+ * one for no storefront in particular, else the first. OWLResolver.swift
+ * chooses the same way.
+ */
+function owlPickID(ids, storefront) {
+  const pick = (storefront && ids.find((c) => c.storefront === storefront)) || ids.find((c) => !c.storefront) || ids[0];
+  return pick?.id ?? null;
+}
+
+function owlEntryID(entry, storefront = owlStorefront()) {
+  return owlPickID(owlEntryIDs(entry), storefront);
 }
 
 /* Downloads the whole bucket file (~530 KB) and scans it. */
@@ -205,4 +240,4 @@ async function owlResolve(url) {
   }
 }
 
-if (typeof module !== 'undefined') module.exports = { owlCanonicalize, owlResolve };
+if (typeof module !== 'undefined') module.exports = { owlCanonicalize, owlResolve, owlStorefront, owlPickID, owlEntryID };

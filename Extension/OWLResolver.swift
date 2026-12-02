@@ -129,9 +129,33 @@ enum OWLResolver {
         return nil
     }
 
-    /// The article ID in an index entry ({ 1: hash, 2: { 1: articleID, 2: storefront } }).
+    /// News's storefronts, by region. An index entry can list a different
+    /// article ID for each (about 1 entry in 170 does), so the lookup has to choose.
+    private static let storefronts = ["US": "143441", "CA": "143455", "GB": "143444", "AU": "143460"]
+
+    /// The storefront for the device's region, if News has one there.
+    private static var storefront: String? {
+        Locale.current.region.flatMap { storefronts[$0.identifier] }
+    }
+
+    /// Which of an entry's article IDs to open: the one for this storefront,
+    /// else one for no storefront in particular, else the first. owl.js
+    /// (owlPickID) chooses the same way.
+    static func pickID(_ ids: [(id: String, storefront: String?)], storefront: String?) -> String? {
+        let pick = ids.first { storefront != nil && $0.storefront == storefront }
+            ?? ids.first { ($0.storefront ?? "").isEmpty }
+            ?? ids.first
+        return pick?.id
+    }
+
+    /// The article ID to open from an index entry ({ 1: hash, repeated 2: { 1: articleID, 2: storefront } }).
     private static func articleID(inEntry entry: ArraySlice<UInt8>) -> String? {
-        bytesField(entry, 2).flatMap { bytesField($0, 1) }.map { String(decoding: $0, as: UTF8.self) }
+        var ids: [(id: String, storefront: String?)] = []
+        for case let (2, .bytes(inner)) in fields(entry) {
+            guard let id = bytesField(inner, 1) else { continue }
+            ids.append((String(decoding: id, as: UTF8.self), bytesField(inner, 2).map { String(decoding: $0, as: UTF8.self) }))
+        }
+        return pickID(ids, storefront: storefront)
     }
 
     // MARK: Fetching

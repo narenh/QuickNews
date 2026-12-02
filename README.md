@@ -52,12 +52,14 @@ server learns only which bucket was requested, not which of its ~9,000 entries t
 | Canonicalize | Lowercase the scheme and host; drop the query and fragment; strip one trailing slash; decode percent-escapes of unreserved characters (`%2D` → `-`). Path case, ports, `www.` and dot segments are kept. |
 | Hash | `SHA-256(canonical URL)`, truncated to `hashLength` bytes |
 | Bucket | The hash read as a **little-endian** integer, mod `bucketCount` |
-| Index | `GET …/owl-bucket-groups/<group>/index/<bucket>` returns protobuf with repeated field 2 `{1: hash, 2: {1: articleID, 2: storefront}}`, sorted by hash |
+| Index | `GET …/owl-bucket-groups/<group>/index/<bucket>` returns protobuf with repeated field 2 `{1: hash, repeated 2: {1: articleID, 2: storefront}}`, sorted by hash |
 | Open | `applenewss:///<articleID>` or the universal link `https://apple.news/<articleID>` |
 
-The files are served with `Access-Control-Allow-Origin: *` and support range requests. The
-storefront field (`143441` is the US, `143455` Canada) does not restrict the lookup; macOS News
-returns the article ID regardless.
+The files are served with `Access-Control-Allow-Origin: *` and support range requests. Most
+entries hold one article ID with no storefront, or the same ID for several storefronts (`143441` is
+the US, `143455` Canada, `143444` the UK, `143460` Australia). Some hold a different ID for each: 55
+of the 9,401 entries in one bucket did. For those the lookup takes the ID for your region's
+storefront, else one with no storefront, else the first.
 
 ### Partial downloads
 
