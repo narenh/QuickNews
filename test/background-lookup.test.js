@@ -67,3 +67,13 @@ test('a miss is reported as a miss, not a failure', async () => {
   assert.strictEqual(miss.id, null);
   assert.ok(!miss.failed);
 });
+
+test('an ID that is not a plain article ID counts as a miss', async () => {
+  for (const id of ['A1"><img src=x>', 'A1/../x', '']) {
+    const b = load(async () => id);
+    assert.strictEqual((await b.message({ action: 'lookup', url: ARTICLE })).id, null, id);
+    assert.strictEqual(await b.message({ action: 'checkPage', url: ARTICLE }, { tab: { id: 1 } }), null, id);
+  }
+  const ok = load(async () => 'Aj-VFaIDGQ5qk_XX9QMYLdw');
+  assert.strictEqual((await ok.message({ action: 'lookup', url: ARTICLE })).id, 'Aj-VFaIDGQ5qk_XX9QMYLdw');
+});

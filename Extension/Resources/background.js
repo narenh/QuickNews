@@ -84,11 +84,14 @@ async function nativeLookup(url) {
   return typeof reply?.found === 'boolean' ? reply : null;
 }
 
+/* Article IDs are URL-safe base64. They go into a URL and the pill's HTML, so anything else is no article. */
+const ARTICLE_ID = /^[A-Za-z0-9_-]+$/;
+
 async function resolve(url) {
   const native = await nativeLookup(url);
   const id = native ? (native.found ? native.id : null) : await owlResolve(url).catch(() => undefined);
   syncToApp().catch(() => {});
-  return id;
+  return typeof id === 'string' && !ARTICLE_ID.test(id) ? null : id;
 }
 
 /* Hits and misses are kept; a failed lookup is dropped so the next visit tries again. */
