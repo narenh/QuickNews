@@ -35,3 +35,26 @@ test('visits during a lookup share it', async () => {
   await Promise.all([b.message({ action: 'lookup', url: ARTICLE }), b.message({ action: 'lookup', url: ARTICLE })]);
   assert.strictEqual(resolve.calls, 1);
 });
+
+test('only URLs that look like articles are looked up', async () => {
+  const looked = async (url) => {
+    let calls = 0;
+    const b = load(async () => { calls++; return 'A1'; });
+    await b.message({ action: 'checkPage', url }, { tab: { id: 1 } });
+    return calls === 1;
+  };
+  for (const url of [
+    ARTICLE,
+    'https://www.theatlantic.com/politics/archive/2026/11/684000/',
+    'https://www.chicagotribune.com/2026/12/01/warren-buffett/',
+    'https://www.ajc.com/sports/2026/12/swac-title-game/',
+    'https://www.chicagotribune.com/2024/01/01/ask-amy.html'
+  ]) assert.strictEqual(await looked(url), true, url);
+  for (const url of [
+    'https://www.wsj.com/',
+    'https://www.wsj.com/news/world',
+    'https://www.chicagotribune.com/2026/12/01/',
+    'https://www.chicagotribune.com/2026/12/',
+    'https://www.chicagotribune.com/wp-content/uploads/2024/02/favicon.png'
+  ]) assert.strictEqual(await looked(url), false, url);
+});

@@ -55,12 +55,16 @@ function siteFor(host, sites) {
 }
 
 /*
- * Article URLs end in a slug or a numeric ID; section fronts don't. Checking
+ * Article URLs end in a long slug or a numeric ID, or in any slug under a
+ * dated path (/2026/12/01/warren-buffett/); section fronts don't. Checking
  * this first saves fetching an index bucket for every page on a site.
  */
 function hasArticleSlug(url) {
   const last = url.pathname.split('/').filter(Boolean).pop() ?? '';
-  return (last.match(/-/g) ?? []).length >= 3 || /\d{6,}/.test(last);
+  if ((last.match(/-/g) ?? []).length >= 3 || /\d{6,}/.test(last)) return true;
+  const dated = /\/(?:19|20)\d\d\/\d\d\//.test(url.pathname);
+  const file = /\.(?:png|jpe?g|gif|webp|avif|svg|ico|css|js|json|xml|txt|pdf|mp[34]|woff2?)$/i.test(last);
+  return dated && !/^\d*$/.test(last) && !file;
 }
 
 const lookups = new Map(); // url -> Promise<article ID, null if not in News, undefined if the lookup failed>
