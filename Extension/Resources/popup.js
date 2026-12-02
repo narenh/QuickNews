@@ -4,8 +4,10 @@ const send = (action, fields = {}) => browser.runtime.sendMessage({ action, ...f
 (async () => {
   const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
 
+  const safari = browser.runtime.getURL('').startsWith('safari-web-extension:');
+
   // Safari only: Chrome has no app to open.
-  if (browser.runtime.getURL('').startsWith('safari-web-extension:')) {
+  if (safari) {
     $('app').hidden = false;
     $('app').onclick = async () => {
       const { opened } = await send('openApp');
@@ -17,7 +19,10 @@ const send = (action, fields = {}) => browser.runtime.sendMessage({ action, ...f
 
   if (!/^https?:/.test(tab?.url ?? '')) {
     $('open').disabled = true;
-    $('note').textContent = 'Open a web page first.';
+    // Safari also hides the URL of a website the extension isn't allowed on.
+    $('note').textContent = safari
+      ? 'Open a web page, or allow QuickNews on this website in Safari\u2019s settings.'
+      : 'Open a web page first.';
     $('site-settings').hidden = true;
     return;
   }
